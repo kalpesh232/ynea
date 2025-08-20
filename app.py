@@ -3,7 +3,7 @@ import numpy as np
 import networkx as nx
 
 # ---- Step 1: Load image ----
-img = cv2.imread('img/pmi.jpg')  # <-- Replace with your actual image filename
+img = cv2.imread('img/pmi.jpg')  # <-- adjust path if needed
 hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
 
 # ---- Step 2: Detect yellow/orange points ----
@@ -40,10 +40,9 @@ blue_lower = np.array([100,150,0])
 blue_upper = np.array([140,255,255])
 blue_mask = cv2.inRange(hsv, blue_lower, blue_upper)
 
-# Combine both paths
 path_mask = cv2.bitwise_or(black_mask, blue_mask)
 
-# Optional dilation to close gaps
+# Optional dilation to close small gaps
 kernel = np.ones((3,3), np.uint8)
 binary = cv2.dilate(path_mask, kernel, iterations=1)
 
@@ -97,8 +96,7 @@ def safe_shortest_path(G, p1, p2):
 shortest_yellow, len_yellow = safe_shortest_path(G, yellow1, yellow2)
 shortest_orange, len_orange = safe_shortest_path(G, orange1, orange2)
 
-# ---- Step 7: Practical "longest path" (fast method using shortest path) ----
-# Instead of enumerating ALL paths, just use shortest path as a practical connection
+# ---- Step 7: Practical longest path (fast method) ----
 longest_path, len_longest = None, None
 if yellow1 in G and orange2 in G and nx.has_path(G, yellow1, orange2):
     longest_path = nx.shortest_path(G, yellow1, orange2, weight='weight')
@@ -120,19 +118,23 @@ if longest_path:
 else:
     print("No connected path from yellow-left to orange-right.")
 
-# ---- Step 9: Visualize and save image ----
+# ---- Step 9: Visualize with thicker lines ----
 img_result = img.copy()
+
+def draw_path(image, path, color, thickness=3):
+    for i in range(len(path)-1):
+        pt1 = (path[i][0], path[i][1])
+        pt2 = (path[i+1][0], path[i+1][1])
+        cv2.line(image, pt1, pt2, color, thickness)
+
 if shortest_yellow:
-    for pt in shortest_yellow:
-        img_result[pt[1], pt[0]] = (0,255,0)   # Green path
+    draw_path(img_result, shortest_yellow, (0,255,0), thickness=4)   # Green
 
 if shortest_orange:
-    for pt in shortest_orange:
-        img_result[pt[1], pt[0]] = (255,0,0)   # Blue path
+    draw_path(img_result, shortest_orange, (255,0,0), thickness=4)   # Blue
 
 if longest_path:
-    for pt in longest_path:
-        img_result[pt[1], pt[0]] = (0,0,255)   # Red path
+    draw_path(img_result, longest_path, (0,0,255), thickness=4)      # Red
 
-cv2.imwrite("mapped_result.png", img_result)
-print("Result image saved as mapped_result.png")
+cv2.imwrite("mapped_result_clear.png", img_result)
+print("Clear result image saved as mapped_result_clear.png")
